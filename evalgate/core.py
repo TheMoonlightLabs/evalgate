@@ -168,6 +168,28 @@ def diff_evals(
 def format_report(report: DiffReport, fmt: str = "text") -> str:
     if fmt == "json":
         return json.dumps(report.to_dict(), indent=2)
+    if fmt == "markdown":
+        badge = (
+            "![EvalGate](https://img.shields.io/badge/evalgate-PASS-brightgreen)"
+            if report.gate_passed
+            else "![EvalGate](https://img.shields.io/badge/evalgate-FAIL-red)"
+        )
+        lines = [
+            f"### {badge}",
+            "",
+            "| Metric | Value |",
+            "|---|---|",
+            f"| Shared Cases | {report.total_shared} |",
+            f"| Baseline → Candidate | {report.baseline_pass_rate:.1%} → {report.candidate_pass_rate:.1%} ({report.accuracy_delta:+.1%}) |",
+            f"| `PASS → FAIL` Regressions | **{len(report.pass_to_fail)}** (max {report.max_regressions}, churn {report.regression_churn_rate:.1%}) |",
+            f"| `FAIL → PASS` Fixes | {len(report.fail_to_pass)} |",
+        ]
+        if report.holdout_pct:
+            lines.append(f"| Rotating Holdout | {report.holdout_pct:.0f}% (seed `{report.holdout_seed}`) |")
+        if report.pass_to_fail:
+            lines.append("")
+            lines.append("**Regressed cases:** " + ", ".join(f"`{c}`" for c in report.pass_to_fail[:15]))
+        return "\n".join(lines)
 
     status = "PASS" if report.gate_passed else "FAIL"
     lines = [
