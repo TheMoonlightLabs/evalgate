@@ -1,0 +1,20 @@
+# evalgate
+
+> Zero-dependency Python CLI, GitHub Action, MCP stdio server, and x402 CI Worker for catching silent LLM eval `PASS->FAIL` regression churn and optimism leakage.
+
+## Key Links
+- Interactive Playground: https://themoonlightlabs.github.io/evalgate/
+- GitHub Repository: https://github.com/TheMoonlightLabs/evalgate
+- Agent Skill Spec: https://raw.githubusercontent.com/TheMoonlightLabs/evalgate/master/SKILL.md
+- Pi Extension: https://raw.githubusercontent.com/TheMoonlightLabs/evalgate/master/extensions/evalgate_diff.mjs
+
+## Quickstart
+```bash
+pip install git+https://github.com/TheMoonlightLabs/evalgate.git
+evalgate diff baseline.jsonl candidate.jsonl --max-regressions 0 --holdout-pct 20 --seed "$GITHUB_SHA"
+evalgate mcp
+evalgate init-action
+```
+
+## Core Problem Solved
+Aggregate LLM benchmark scores hide per-case `PASS->FAIL` regressions (e.g., accuracy climbs 60% -> 80% while critical production cases silently break). `evalgate` enforces deterministic per-case regression caps and commit-seeded rotating holdout slices in CI.
