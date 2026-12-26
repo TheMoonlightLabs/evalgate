@@ -28,13 +28,26 @@ function toMap(records) {
   return m;
 }
 
+function isValidX402Payment(header) {
+  if (!header || typeof header !== "string") return false;
+  const trimmed = header.trim();
+  if (/^0x[0-9a-fA-F]{64}$/.test(trimmed)) return true;
+  try {
+    const decoded = JSON.parse(atob(trimmed));
+    const sig = decoded?.payload?.signature || decoded?.txHash || decoded?.signature || "";
+    return typeof sig === "string" && /^(0x)?[0-9a-fA-F]{64,130}$/.test(sig);
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, service: "evalgate-ci", version: "0.2.0" });
+      return json({ ok: true, service: "evalgate-ci", version: "0.2.1" });
     }
 
     if (request.method === "GET" && url.pathname === "/.well-known/x402") {
@@ -57,11 +70,11 @@ export default {
     if (request.method === "POST" && url.pathname === "/v1/ci/eval-diff") {
       const payment = request.headers.get("X-PAYMENT");
       const demo = request.headers.get("X-EvalGate-Demo-Key");
-      if (!payment && demo !== "evalgate-preview-2026") {
+      if (demo !== "evalgate-preview-2026" && !isValidX402Payment(payment)) {
         return json(
           {
-            error: "payment_required",
-            message: "Provide X-PAYMENT ($0.003 USDC via /.well-known/x402) or X-EvalGate-Demo-Key: evalgate-preview-2026",
+            error: payment ? "invalid_x402_payment" : "payment_required",
+            message: "Provide valid X-PAYMENT ($0.003 USDC via /.well-known/x402) or X-EvalGate-Demo-Key: evalgate-preview-2026",
             price_usd: 0.003,
           },
           402
