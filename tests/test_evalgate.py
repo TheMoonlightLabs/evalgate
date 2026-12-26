@@ -56,7 +56,7 @@ class TestEvalGate(unittest.TestCase):
     def test_cli_exit_code_and_json_output(self):
         rc_fail = main(["diff", str(self.base_path), str(self.cand_path), "--format", "json"])
         self.assertEqual(rc_fail, 1)
-        rc_pass = main(["diff", str(self.base_path), str(self.cand_path), "--max-regressions", "1"])
+        rc_pass = main(["diff", str(self.base_path), str(self.cand_path), "--max-regressions", "1", "--format", "markdown"])
         self.assertEqual(rc_pass, 0)
 
     def test_mcp_server_initialize_list_and_call(self):
