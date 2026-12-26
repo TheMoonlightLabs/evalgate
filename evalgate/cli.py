@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     p_diff.add_argument("--max-regressions", type=int, default=0, help="Max allowed PASS->FAIL flips (default: 0)")
     p_diff.add_argument("--holdout-pct", type=float, default=None, help="Rotating holdout percentage (e.g. 20)")
     p_diff.add_argument("--seed", default="default", help="Deterministic seed for rotating holdout slice")
-    p_diff.add_argument("--format", choices=["text", "json"], default="text", help="Output format")
+    p_diff.add_argument("--format", choices=["text", "json", "markdown"], default="text", help="Output format")
 
     sub.add_parser("mcp", help="Run evalgate as a stdio MCP server")
     sub.add_parser("init-action", help="Print a ready-to-use GitHub Actions workflow YAML")
