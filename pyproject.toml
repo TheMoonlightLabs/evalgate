@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evalgate"
+version = "0.1.0"
+description = "Zero-dependency CLI, GitHub Action, and MCP server for LLM eval PASS->FAIL regression churn gates and rotating holdout slices."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["llm", "eval", "mlops", "regression", "cli", "mcp", "ci"]
+
+[project.scripts]
+evalgate = "evalgate.cli:main"
