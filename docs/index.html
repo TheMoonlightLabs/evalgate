@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>evalgate — LLM Eval PASS→FAIL Regression Churn Gate</title>
+  <style>
+    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --green: #3fb950; --red: #f85149; --accent: #58a6ff; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; background: var(--bg); color: var(--text); margin: 0; padding: 2rem; line-height: 1.5; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 1.75rem; }
+    .sub { color: var(--muted); margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    textarea { width: 100%; height: 180px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; font-family: monospace; font-size: 0.85rem; box-sizing: border-box; }
+    .controls { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
+    input[type=number], input[type=text] { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 0.4rem 0.6rem; width: 90px; }
+    button { background: var(--accent); color: #0d1117; border: none; border-radius: 6px; padding: 0.6rem 1.2rem; font-weight: 700; cursor: pointer; }
+    .result { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; margin-top: 1rem; }
+    .pass { color: var(--green); font-weight: 700; }
+    .fail { color: var(--red); font-weight: 700; }
+    pre { background: #010409; padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>evalgate</h1>
+    <p class="sub">Zero-dependency CLI, GitHub Action &amp; MCP server for catching silent LLM eval <code>PASS→FAIL</code> regression churn and optimism leakage. <a href="https://github.com/TheMoonlightLabs/evalgate">GitHub Repo</a></p>
+
+    <div class="grid">
+      <div>
+        <label><strong>Baseline JSONL</strong></label>
+        <textarea id="base">{"id":"c1","passed":true}
+{"id":"c2","passed":true}
+{"id":"c3","passed":false}
+{"id":"c4","passed":false}
+{"id":"c5","passed":true}</textarea>
+      </div>
+      <div>
+        <label><strong>Candidate JSONL</strong> (accuracy rises 60%→80%, but <code>c1</code> regresses!)</label>
+        <textarea id="cand">{"id":"c1","passed":false}
+{"id":"c2","passed":true}
+{"id":"c3","passed":true}
+{"id":"c4","passed":true}
+{"id":"c5","passed":true}</textarea>
+      </div>
+    </div>
+
+    <div class="controls">
+      <label>Max Regressions: <input id="maxReg" type="number" value="0" min="0" /></label>
+      <button onclick="runDiff()">Run Regression Gate</button>
+    </div>
+
+    <div id="out" class="result">Click <strong>Run Regression Gate</strong> to inspect per-case flips.</div>
+
+    <h3>Install CLI &amp; MCP Server</h3>
+    <pre>pip install git+https://github.com/TheMoonlightLabs/evalgate.git
+evalgate diff baseline.jsonl candidate.jsonl --max-regressions 0 --holdout-pct 20 --seed "$GITHUB_SHA"
+evalgate mcp  # stdio JSON-RPC 2.0 MCP server</pre>
+  </div>
+
+  <script>
+    function parseLines(txt) {
+      const map = {};
+      for (const line of txt.trim().split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const obj = JSON.parse(line);
+        const id = String(obj.id || obj.case_id || obj.name);
+        map[id] = Boolean(obj.passed ?? obj.pass ?? (obj.score >= 0.5));
+      }
+      return map;
+    }
+    function runDiff() {
+      try {
+        const b = parseLines(document.getElementById('base').value);
+        const c = parseLines(document.getElementById('cand').value);
+        const maxReg = parseInt(document.getElementById('maxReg').value || '0', 10);
+        const shared = Object.keys(b).filter(k => k in c).sort();
+        const p2f = [], f2p = [];
+        let p2p = 0, f2f = 0;
+        for (const k of shared) {
+          if (b[k] && !c[k]) p2f.push(k);
+          else if (!b[k] && c[k]) f2p.push(k);
+          else if (b[k] && c[k]) p2p++;
+          else f2f++;
+        }
+        const bRate = shared.length ? ((p2p + p2f.length) / shared.length * 100).toFixed(1) : 0;
+        const cRate = shared.length ? ((p2p + f2p.length) / shared.length * 100).toFixed(1) : 0;
+        const ok = p2f.length <= maxReg;
+        document.getElementById('out').innerHTML = `
+          <div class="${ok ? 'pass' : 'fail'}">GATE ${ok ? 'PASS' : 'FAIL'}</div>
+          <div>Shared: ${shared.length} | Baseline: ${bRate}% → Candidate: ${cRate}%</div>
+          <div>PASS→FAIL regressions: <strong>${p2f.length}</strong> (${p2f.join(', ') || 'none'}) | FAIL→PASS fixes: <strong>${f2p.length}</strong> (${f2p.join(', ') || 'none'})</div>
+        `;
+      } catch (e) {
+        document.getElementById('out').innerHTML = `<span class="fail">Parse error: ${e.message}</span>`;
+      }
+    }
+    runDiff();
+  </script>
+</body>
+</html>
